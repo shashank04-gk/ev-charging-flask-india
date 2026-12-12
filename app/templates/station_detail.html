@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+
+{% block title %}{{ station.name }} — VoltSlot India{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a
+    href="{{ url_for('main.index') }}{% if back_query %}?{{ back_query }}{% endif %}"
+    class="text-decoration-none fw-semibold small text-secondary"
+  >
+    <i class="bi bi-arrow-left me-1"></i>Back to station results
+  </a>
+</div>
+
+<div class="row g-4 align-items-start">
+  <!-- Left Column: Station Specs & Hourly Availability -->
+  <div class="col-lg-7 d-flex flex-column gap-3">
+    <section class="card rounded-4 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h1 class="h4 fw-bold mb-1">{{ station.name }}</h1>
+            <p class="text-secondary small mb-0">
+              <i class="bi bi-geo-alt me-1"></i><strong>{{ station.city }}</strong> &middot; {{ station.address }}
+            </p>
+          </div>
+          <span class="badge rounded-pill text-bg-warning text-dark">
+            <i class="bi bi-star-fill me-1"></i>{{ "%.1f"|format(station.rating) }}
+          </span>
+        </div>
+
+        <div class="metrics-strip row g-2 text-center py-2 px-1 my-3 mx-0">
+          <div class="col-4">
+            <div class="fw-bold">{{ station.power_kw|int if station.power_kw == station.power_kw|int else station.power_kw }} kW</div>
+            <div class="small text-muted">Max Power</div>
+          </div>
+          <div class="col-4 border-start border-end">
+            <div class="fw-bold">₹{{ "%.2f"|format(station.price_per_kwh) }} / kWh</div>
+            <div class="small text-muted">Energy Tariff</div>
+          </div>
+          <div class="col-4">
+            <div class="fw-bold">{{ station.total_chargers }} Bay{{ "s" if station.total_chargers > 1 else "" }}</div>
+            <div class="small text-muted">Total Chargers</div>
+          </div>
+        </div>
+
+        <div class="small text-secondary mb-3">
+          <strong>Operator:</strong> {{ station.operator_name }} &nbsp;&middot;&nbsp;
+          <i class="bi bi-clock me-1"></i><strong>Hours:</strong> {{ station.hours }}
+        </div>
+
+        <div class="mb-3">
+          <div class="small fw-semibold text-secondary mb-1">Supported Connectors</div>
+          <div class="d-flex flex-wrap gap-1">
+            {% for conn in station.connectors_list %}
+              <span class="badge connector-badge matched"><i class="bi bi-plug me-1"></i>{{ conn }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        {% if station.amenities_list %}
+        <div>
+          <div class="small fw-semibold text-secondary mb-1">Amenities</div>
+          <div class="d-flex flex-wrap gap-1">
+            {% for amenity in station.amenities_list %}
+              <span class="badge connector-badge">{{ amenity }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card rounded-4 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h6 fw-bold mb-0">Hourly Charger Availability</h2>
+            <p class="small text-secondary mb-0">Click a time tile to select its start time. Full slots have 0 bays left.</p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label for="availability-date-picker" class="small text-secondary mb-0">Date:</label>
+            <input
+              id="availability-date-picker"
+              type="date"
+              class="form-control form-control-sm"
+              value="{{ selected_date }}"
+            />
+          </div>
+        </div>
+
+        <div id="hourly-slots-grid" class="row row-cols-2 row-cols-sm-4 g-2">
+          {% for slot in hourly_slots %}
+          <div class="col">
+            <button
+              type="button"
+              class="slot-tile {% if slot.is_full %}full{% endif %}"
+              data-start-time="{{ slot.start_time }}"
+            >
+              <div class="fw-bold small">{{ slot.start_time }}–{{ slot.end_time }}</div>
+              {% if slot.is_full %}
+                <div class="small fw-semibold text-danger">Full ({{ slot.booked_count }}/{{ slot.total_chargers }})</div>
+              {% elif slot.available_chargers < slot.total_chargers %}
+                <div class="small fw-semibold text-warning-emphasis">{{ slot.available_chargers }}/{{ slot.total_chargers }} free</div>
+              {% else %}
+                <div class="small fw-semibold text-success">{{ slot.available_chargers }}/{{ slot.total_chargers }} free</div>
+              {% endif %}
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+
+        <hr class="my-3" />
+
+        <h3 class="h6 fw-bold mb-2">Active Reservations on {{ selected_date }}</h3>
+        {% if existing_bookings %}
+          <div class="d-flex flex-column gap-2">
+            {% for b in existing_bookings %}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded border bg-light small">
+              <span>
+                <strong>{{ b.start_time }}–{{ b.end_time }}</strong> &middot;
+                {{ b.connector_type }} &middot; {{ b.vehicle_model }}
+              </span>
+              <span class="badge rounded-pill status-pill-{{ b.status }}">{{ b.status }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">
+            No active bookings on {{ selected_date }}. All {{ station.total_chargers }} bay(s) are open.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <!-- Right Column: Flask-WTF Slot Booking Form -->
+  <div class="col-lg-5">
+    <section class="card rounded-4 shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-1">Book a Charging Slot</h2>
+        <p class="small text-secondary mb-3">
+          Reserve a bay at {{ station.name }}. New requests start as <strong>PENDING</strong> until approved by the operator.
+        </p>
+
+        {% if booking_refusal %}
+        <div class="alert alert-danger" role="alert">
+          <strong>Booking Refused:</strong> {{ booking_refusal }}
+        </div>
+        {% endif %}
+
+        {% if confirmed_booking %}
+        <div class="alert alert-success" role="status">
+          <div class="fw-bold">Booking Submitted ({{ confirmed_booking.reference_code }})</div>
+          <div class="small mt-1">
+            {{ confirmed_booking.connector_type }} on {{ confirmed_booking.booking_date }}
+            ({{ confirmed_booking.start_time }}–{{ confirmed_booking.end_time }}) &middot; Status:
+            <strong>{{ confirmed_booking.status }}</strong>
+          </div>
+        </div>
+        {% endif %}
+
+        <div
+          id="live-slot-banner"
+          class="alert alert-info py-2 px-3 small mb-3"
+          data-station-id="{{ station.id }}"
+        >
+          Checking bay availability...
+        </div>
+
+        <form method="post" action="{{ url_for('main.station_detail', station_id=station.id, date=selected_date) }}" novalidate>
+          {{ form.hidden_tag() }}
+
+          <div class="mb-3">
+            {{ form.driver_name.label(class="form-label small fw-semibold") }}
+            {{ form.driver_name(class="form-control", placeholder="e.g. Aarav Sharma") }}
+            {% for err in form.driver_name.errors %}
+              <div class="text-danger small mt-1">{{ err }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="mb-3">
+            {{ form.driver_email.label(class="form-label small fw-semibold") }}
+            {{ form.driver_email(class="form-control", placeholder="e.g. aarav.sharma@example.in") }}
+            {% for err in form.driver_email.errors %}
+              <div class="text-danger small mt-1">{{ err }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-sm-7">
+              {{ form.vehicle_model.label(class="form-label small fw-semibold") }}
+              {{ form.vehicle_model(class="form-control", list="indian-ev-list", placeholder="e.g. Tata Nexon.ev") }}
+              <datalist id="indian-ev-list">
+                <option value="Tata Nexon.ev Empowered+"></option>
+                <option value="Tata Punch.ev"></option>
+                <option value="Tata Curvv.ev"></option>
+                <option value="Tata Tiago.ev"></option>
+                <option value="Mahindra BE 6"></option>
+                <option value="Mahindra XEV 9e"></option>
+                <option value="Mahindra XUV400 EL"></option>
+                <option value="MG Windsor EV"></option>
+                <option value="MG ZS EV"></option>
+                <option value="MG Comet EV"></option>
+                <option value="Hyundai Creta Electric"></option>
+                <option value="BYD Atto 3"></option>
+              </datalist>
+              {% for err in form.vehicle_model.errors %}
+                <div class="text-danger small mt-1">{{ err }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-sm-5">
+              {{ form.connector_type.label(class="form-label small fw-semibold") }}
+              {{ form.connector_type(class="form-select") }}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            {{ form.booking_date.label(class="form-label small fw-semibold") }}
+            {{ form.booking_date(class="form-control", id="booking_date") }}
+            {% for err in form.booking_date.errors %}
+              <div class="text-danger small mt-1">{{ err }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              {{ form.start_time.label(class="form-label small fw-semibold") }}
+              {{ form.start_time(class="form-select", id="start_time") }}
+            </div>
+            <div class="col-6">
+              {{ form.duration_minutes.label(class="form-label small fw-semibold") }}
+              {{ form.duration_minutes(class="form-select", id="duration_minutes") }}
+            </div>
+          </div>
+
+          <div class="p-2 px-3 rounded border bg-light small text-secondary mb-3">
+            <strong>Tariff:</strong> ₹{{ "%.2f"|format(station.price_per_kwh) }}/kWh &middot;
+            Up to {{ station.power_kw|int if station.power_kw == station.power_kw|int else station.power_kw }} kW
+          </div>
+
+          <div class="d-grid">
+            {{ form.submit(class="btn btn-emerald") }}
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

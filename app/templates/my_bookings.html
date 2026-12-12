@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}My Bookings — VoltSlot India{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">My Charging Bookings</h1>
+    <p class="small text-secondary mb-0">
+      Track your reservation status (Pending, Approved, or Rejected) and operator notes.
+    </p>
+  </div>
+  <a href="{{ url_for('main.index') }}" class="btn btn-emerald btn-sm">
+    <i class="bi bi-plus-lg me-1"></i>Book Another Slot
+  </a>
+</div>
+
+<section class="card rounded-4 shadow-sm mb-4">
+  <div class="card-body p-3">
+    <form method="get" action="{{ url_for('main.my_bookings') }}" class="row g-2 align-items-center">
+      <div class="col-md-6">
+        <input
+          type="search"
+          name="q"
+          class="form-control"
+          value="{{ q }}"
+          placeholder="Search by booking reference (BK-1001), station, city, or EV model..."
+        />
+      </div>
+      <div class="col-md-4">
+        <select name="status" class="form-select" onchange="this.form.submit()">
+          <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Statuses</option>
+          <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+          <option value="APPROVED" {% if status_filter == 'APPROVED' %}selected{% endif %}>Approved</option>
+          <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-outline-secondary">Filter</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+{% if bookings %}
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    {% for b in bookings %}
+    <div class="col">
+      <article class="card h-100 rounded-4 shadow-sm">
+        <div class="card-body p-3 d-flex flex-column gap-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold">{{ b.reference_code }}</span>
+            <span class="badge rounded-pill status-pill-{{ b.status }}">{{ b.status }}</span>
+          </div>
+          <div>
+            <a href="{{ url_for('main.station_detail', station_id=b.station.id) }}" class="fw-semibold text-success text-decoration-none">
+              {{ b.station.name }}
+            </a>
+            <div class="small text-secondary">
+              <i class="bi bi-geo-alt me-1"></i>{{ b.station.city }} &middot; {{ b.connector_type }}
+            </div>
+          </div>
+          <div class="p-2 rounded bg-light border small">
+            <div><i class="bi bi-calendar3 me-1"></i><strong>{{ b.booking_date }}</strong></div>
+            <div><i class="bi bi-clock me-1"></i>{{ b.start_time }}–{{ b.end_time }} ({{ b.duration_minutes }} min)</div>
+          </div>
+          <div class="small text-secondary">
+            <strong>Vehicle:</strong> {{ b.vehicle_model }}
+          </div>
+          {% if b.operator_note %}
+          <div class="p-2 rounded bg-light small border-start border-3 border-secondary">
+            <strong>Operator Note:</strong> {{ b.operator_note }}
+          </div>
+          {% endif %}
+        </div>
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card text-center p-5 border-1">
+    <p class="fw-semibold mb-1">No matching bookings found</p>
+    <p class="small text-secondary mb-3">Search for a charging station to reserve your first slot.</p>
+    <div>
+      <a href="{{ url_for('main.index') }}" class="btn btn-emerald btn-sm">Find Stations</a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
