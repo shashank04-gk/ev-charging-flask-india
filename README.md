@@ -86,10 +86,29 @@ pytest -v
 
 ```bash
 git status
-git branch -M main
-git remote add origin https://github.com/<your-username>/voltslot-india-ev-portal.git
-git push -u origin main
+git add screenshots/ README.md
+git commit -m "Add application screenshots and documentation"
+git push
 ```
+
+---
+
+## Screenshots
+
+### Home Page
+![VoltSlot India home page](screenshots/home-page.png)
+
+### Sign In
+![VoltSlot India sign-in page](screenshots/login-page.png)
+
+### Station Listings
+![EV charging station listings](screenshots/station-listing.png)
+
+### My Bookings
+![Driver charging bookings](screenshots/booking-page.png)
+
+### Operator Dashboard
+![Station operator dashboard](screenshots/operator-dashboard.png)
 
 ---
 
@@ -101,6 +120,12 @@ ev-charging-flask/
 ├── README.md
 ├── requirements.txt
 ├── run.py
+├── screenshots/
+│   ├── home-page.png
+│   ├── login-page.png
+│   ├── station-listing.png
+│   ├── booking-page.png
+│   └── operator-dashboard.png
 ├── app/
 │   ├── __init__.py              # Flask app factory, SQLite init & seed
 │   ├── config.py                # SQLite URI & Flask-WTF config
