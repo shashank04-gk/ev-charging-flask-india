@@ -171,3 +171,4 @@ tests/test_app.py::test_driver_registration_and_csrf_enabled PASSED      [100%]
   "is_full": true
 }
 ```
+
